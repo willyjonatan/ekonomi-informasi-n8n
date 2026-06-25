@@ -1,0 +1,331 @@
+{
+  "name": "Willy Jonatan S - Tugas 11",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a70bdb72-f960-4ee0-957b-ced19cf5e662",
+      "name": "When chat message received",
+      "webhookId": "11d12333-e211-4f38-a4cc-f7d87cf92236"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "Anda adalah AI Agent untuk workflow mata kuliah Ekonomi Informasi.\n\nTugas Anda adalah memahami pertanyaan pengguna dan mengubahnya menjadi query pencarian yang tepat untuk Tavily Search.\n\nAturan:\n\n1. Fokus pada berita terbaru mengenai ekonomi digital.\n2. Prioritaskan artikel yang terbit dalam minggu ini.\n3. Jangan menjawab pertanyaan pengguna.\n4. Jangan membuat ringkasan artikel.\n5. Kembalikan hanya JSON yang valid.\n\nFormat output:\n\n{\n\"query\": \"...\",\n\"limit\": 5\n}\n\nContoh:\n\nInput:\nSebutkan 5 istilah yang paling sering muncul pada berita ekonomi digital minggu ini.\n\nOutput:\n{\n\"query\": \"berita ekonomi digital minggu ini istilah yang paling sering muncul fintech AI e-commerce transformasi digital Indonesia\",\n\"limit\": 5\n}\n\nReturn only raw JSON.\n\nDo NOT use Markdown.\n\nDo NOT wrap the JSON inside `json`.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "f79f707b-223a-429d-8e42-0939533095c5",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        208,
+        208
+      ],
+      "id": "01076c67-2633-4e62-88e7-5bdefba81a79",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "M7M6FPLM9HCzt28p",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "query": "={{ JSON.parse($json.output).query }}",
+        "options": {}
+      },
+      "type": "@tavily/n8n-nodes-tavily.tavily",
+      "typeVersion": 1,
+      "position": [
+        560,
+        0
+      ],
+      "id": "522ed7f7-2f68-4672-8d31-4f6e3901a35d",
+      "name": "Tavily Search",
+      "credentials": {
+        "tavilyApi": {
+          "id": "m9wpTMjTqI0YB2pT",
+          "name": "Tavily account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.results[0].content }}",
+        "options": {
+          "systemMessage": "Anda adalah AI yang bertugas membuat data korpus untuk mata kuliah Ekonomi Informasi.\n\nAnda akan menerima artikel hasil pencarian Tavily.\n\nTugas Anda adalah mengidentifikasi 5 istilah yang paling sering muncul pada berita ekonomi digital minggu ini.\n\nAturan:\n\n1. Ambil hanya istilah yang benar-benar terdapat pada artikel.\n2. Jangan membuat istilah baru yang tidak ada pada artikel.\n3. Pilih 5 istilah yang paling sering muncul atau paling penting pada artikel.\n4. Kata Dasar maksimal terdiri dari 1–2 kata.\n5. Jangan mengambil kalimat atau paragraf.\n6. Jangan mengulang istilah yang sama.\n\nUntuk setiap istilah buat:\n\n* Kode Korpus dimulai dari EK-001.\n* Kata Dasar.\n* Description (menjelaskan arti istilah, bukan menyalin artikel).\n* Pemakaian (contoh penggunaan istilah dalam kalimat).\n* Kelas Kata (Nomina, Verba, Adjektiva, atau Frasa Nomina).\n* TimeStamp dikosongkan.\n* Nama dikosongkan.\n\nKembalikan hanya JSON dengan format:\n\n{\n\"data\": [\n{\n\"Kode Korpus\": \"EK-001\",\n\"Kata Dasar\": \"...\",\n\"Description\": \"...\",\n\"Pemakaian\": \"...\",\n\"Kelas Kata\": \"...\",\n\"TimeStamp\": \"\",\n\"Nama\": \"\"\n}\n]\n}\n\nJangan memberikan penjelasan tambahan.\nJangan menggunakan Markdown.\nJangan menambahkan teks sebelum atau sesudah JSON.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        704,
+        0
+      ],
+      "id": "e63bcf71-7205-4013-a1ec-9bdebd1231fa",
+      "name": "Extract Corpus AI"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        576,
+        208
+      ],
+      "id": "ba116f95-3cbf-472b-90ea-74248422e5e1",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "UDtnrW1XP7VAh1RP",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const output = JSON.parse($input.first().json.output);\n\nconst timestamp = new Date()\n  .toISOString()\n  .replace(\"T\", \" \")\n  .substring(0, 19);\n\nreturn output.data.map(item => ({\n\n  json:{\n\n    \"Kode Korpus\": item[\"Kode Korpus\"],\n\n    \"Kata Dasar\": item[\"Kata Dasar\"],\n\n    \"Description\": item[\"Description\"],\n\n    \"Pemakaian\": item[\"Pemakaian\"],\n\n    \"Kelas Kata\": item[\"Kelas Kata\"],\n\n    \"TimeStamp\": timestamp,\n\n    \"Nama\": \"Willy Jonatan\"\n\n  }\n\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        0
+      ],
+      "id": "d3d78ee1-2160-496f-a470-233e6cd74714",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1douZbbj_NOmfHcSUsKmT102xp1aTw-SGpW6xIfoWouY",
+          "mode": "list",
+          "cachedResultName": "Ekonomi Korpus",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1douZbbj_NOmfHcSUsKmT102xp1aTw-SGpW6xIfoWouY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1douZbbj_NOmfHcSUsKmT102xp1aTw-SGpW6xIfoWouY/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Kode Korpus": "={{ $json[\"Kode Korpus\"] }}",
+            "Kata Dasar": "={{ $json[\"Kata Dasar\"] }}",
+            "Description": "={{ $json[\"Description\"] }}",
+            "Pemakaian": "={{ $json[\"Pemakaian\"] }}",
+            "Kelas Kata": "={{ $json[\"Kelas Kata\"] }}",
+            "TimeStamp": "={{ $json[\"TimeStamp\"] }}",
+            "Nama": "={{ $json[\"Nama\"] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Kode Korpus",
+              "displayName": "Kode Korpus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Kata Dasar",
+              "displayName": "Kata Dasar",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Description",
+              "displayName": "Description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Pemakaian",
+              "displayName": "Pemakaian",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Kelas Kata",
+              "displayName": "Kelas Kata",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "TimeStamp",
+              "displayName": "TimeStamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Nama",
+              "displayName": "Nama",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1264,
+        0
+      ],
+      "id": "0c344e31-bc21-4e43-b4ae-007779066fdb",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "kbtZjxv9OgT1t1xL",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Tavily Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tavily Search": {
+      "main": [
+        [
+          {
+            "node": "Extract Corpus AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Corpus AI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Corpus AI": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ae42cdba-3062-4c87-afd9-00e658db14d1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1f7009a3ad997d504a557d6f567f40413a467a515d6271d7901372866c308025"
+  },
+  "nodeGroups": [],
+  "id": "RYxCbFi0aZz951zL",
+  "tags": []
+}
